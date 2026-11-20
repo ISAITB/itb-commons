@@ -27,7 +27,9 @@ public enum ValidatorChannel {
     /** REST API call. */
 	REST_API("rest_api"),
     /** SOAP API call. */
-	SOAP_API("soap_api");
+	SOAP_API("soap_api"),
+    /** GITB REST API call (REST variant of the GITB validation service API). */
+    GITB_REST_API("gitb_rest_api");
 
     private final String name;
 
@@ -62,7 +64,9 @@ public enum ValidatorChannel {
         } else if (REST_API.getName().equals(name)) {
             return REST_API;
         } else if (SOAP_API.getName().equals(name)) {
-            return SOAP_API;            
+            return SOAP_API;
+        } else if (GITB_REST_API.getName().equals(name)) {
+            return GITB_REST_API;
         } else {
             throw new IllegalArgumentException("Unknown validator channel ["+name+"]");
         }

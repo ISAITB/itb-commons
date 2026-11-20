@@ -33,6 +33,8 @@ public class StatisticReportingConstants {
     public static final String SOAP_API = "soap";
     /** The REST API. */
     public static final String REST_API = "rest";
+    /** The GITB REST API. */
+    public static final String GITB_REST_API = "gitb_rest";
     /** The email API. */
     public static final String EMAIL_API = "email";
 

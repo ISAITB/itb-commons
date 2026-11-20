@@ -446,6 +446,11 @@
                 <version>${version.gitbTypes}</version>
             </dependency>
             <dependency>
+                <groupId>eu.europa.ec.itb</groupId>
+                <artifactId>gitb-types-model</artifactId>
+                <version>${version.gitbTypes}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter</artifactId>
                 <version>${version.springBoot}</version>

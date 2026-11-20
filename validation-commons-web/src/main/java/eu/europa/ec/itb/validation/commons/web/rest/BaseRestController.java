@@ -196,6 +196,17 @@ public abstract class BaseRestController <T extends WebDomainConfig, X extends A
      * @return The helper to use to localise the request's messages.
      */
     protected LocalisationHelper recordErrorLocaliser(T domainConfig, String requestedLocale) {
+        return recordLocaliserFor(domainConfig, requestedLocale);
+    }
+
+    /**
+     * Static variant of {@link #recordErrorLocaliser(WebDomainConfig, String)}, shared with other REST controllers.
+     *
+     * @param domainConfig The domain configuration.
+     * @param requestedLocale The requested locale (can be null).
+     * @return The helper to use to localise the request's messages.
+     */
+    public static LocalisationHelper recordLocaliserFor(WebDomainConfig domainConfig, String requestedLocale) {
         Locale locale = null;
         try {
             locale = LocaleUtils.toLocale(requestedLocale);
