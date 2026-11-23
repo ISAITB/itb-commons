@@ -55,7 +55,39 @@ class BaseGitbRestControllerTest {
         when(config.isDefined()).thenReturn(true);
         when(config.getChannels()).thenReturn(channels);
         when(config.getDefaultLocale()).thenReturn(Locale.ENGLISH);
+        when(config.getAvailableLocales()).thenReturn(Set.of(Locale.ENGLISH, Locale.FRENCH, Locale.GERMAN));
         return config;
+    }
+
+    private Locale recordedLocale(String inputLocale, String headerLocale) {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletWebRequest(request));
+        try {
+            var serviceResponse = new com.gitb.vs.ValidationResponse();
+            serviceResponse.setReport(new TAR());
+            when(service.validate(any(), any())).thenReturn(serviceResponse);
+            var modelRequest = new com.gitb.model.vs.ValidateRequest();
+            if (inputLocale != null) {
+                var input = new com.gitb.model.core.AnyContent();
+                input.setName("locale");
+                input.setValue(inputLocale);
+                modelRequest.getInput().add(input);
+            }
+            controller.doValidate("requested", modelRequest, new RequestContext(headerLocale));
+            var recorded = request.getAttribute(eu.europa.ec.itb.validation.commons.web.rest.BaseErrorHandler.class.getName() + ".LOCALISER");
+            return ((eu.europa.ec.itb.validation.commons.LocalisationHelper) recorded).getLocale();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    void testErrorLocaliserResolution() {
+        assertEquals(Locale.FRENCH, recordedLocale(null, "fr"));
+        assertEquals(Locale.GERMAN, recordedLocale("de", "fr"));
+        assertEquals(Locale.FRENCH, recordedLocale("@@", "fr_BE"));
+        assertEquals(Locale.ENGLISH, recordedLocale(null, "zz"));
+        assertEquals(Locale.ENGLISH, recordedLocale(null, null));
     }
 
     @Test

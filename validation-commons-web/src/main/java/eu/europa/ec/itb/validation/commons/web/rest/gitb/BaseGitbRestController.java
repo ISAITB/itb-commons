@@ -15,6 +15,7 @@
 
 package eu.europa.ec.itb.validation.commons.web.rest.gitb;
 
+import eu.europa.ec.itb.validation.commons.LocalisationHelper;
 import eu.europa.ec.itb.validation.commons.Utils;
 import eu.europa.ec.itb.validation.commons.ValidatorChannel;
 import eu.europa.ec.itb.validation.commons.config.DomainConfigCache;
@@ -23,7 +24,7 @@ import eu.europa.ec.itb.validation.commons.gitb.GitbModelConverter;
 import eu.europa.ec.itb.validation.commons.gitb.GitbValidationService;
 import eu.europa.ec.itb.validation.commons.gitb.RequestContext;
 import eu.europa.ec.itb.validation.commons.web.errors.NotFoundException;
-import eu.europa.ec.itb.validation.commons.web.rest.BaseRestController;
+import eu.europa.ec.itb.validation.commons.web.rest.BaseErrorHandler;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -105,7 +106,8 @@ public abstract class BaseGitbRestController<T extends WebDomainConfig> {
         if (!localeInputs.isEmpty()) {
             locale = localeInputs.get(0).getValue();
         }
-        BaseRestController.recordLocaliserFor(resolved.resolved(), locale);
+        var domainConfig = resolved.resolved();
+        BaseErrorHandler.recordLocaliser(new LocalisationHelper(domainConfig, Utils.resolveRequestLocale(domainConfig, locale, context == null ? null : context.localeHeader())));
         var response = getValidationService(resolved.resolved(), resolved.requested()).validate(jaxbRequest, context);
         return GitbModelConverter.toModel(response);
     }
