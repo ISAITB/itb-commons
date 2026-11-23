@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Sample GITB SOAP call using a WS-Security UsernameToken with a plain text password, structured as sent by the
+    Interoperability Test Bed. Credentials: username "u", password "p".
+-->
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:gitb="http://www.gitb.com" xmlns:vs="http://www.gitb.com/vs/v1/">
+    <soapenv:Header>
+        <gitb:Locale>en</gitb:Locale>
+        <wsse:Security xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">
+            <wsse:UsernameToken xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" wsu:Id="UsernameToken">
+                <wsu:Created>2026-05-01T10:00:00Z</wsu:Created>
+                <wsse:Username>u</wsse:Username>
+                <wsse:Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText">p</wsse:Password>
+            </wsse:UsernameToken>
+        </wsse:Security>
+    </soapenv:Header>
+    <soapenv:Body>
+        <vs:GetModuleDefinitionRequest/>
+    </soapenv:Body>
+</soapenv:Envelope>

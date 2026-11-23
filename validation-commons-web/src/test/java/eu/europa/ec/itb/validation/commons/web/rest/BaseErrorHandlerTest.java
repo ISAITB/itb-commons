@@ -31,6 +31,17 @@ class BaseErrorHandlerTest {
     }
 
     @Test
+    void testHandleUnauthorized() {
+        var result = new BaseErrorHandler().handleUnauthorized(new eu.europa.ec.itb.validation.commons.web.errors.UnauthorizedException(true), mock(WebRequest.class));
+        assertEquals(HttpStatus.UNAUTHORIZED, result.getStatusCode());
+        assertEquals("Basic realm=\"validator\"", result.getHeaders().getFirst("WWW-Authenticate"));
+        assertEquals("Authentication failed", ((ErrorInfo) result.getBody()).getMessage());
+        var noChallenge = new BaseErrorHandler().handleUnauthorized(new eu.europa.ec.itb.validation.commons.web.errors.UnauthorizedException(false), mock(WebRequest.class));
+        assertEquals(HttpStatus.UNAUTHORIZED, noChallenge.getStatusCode());
+        assertNull(noChallenge.getHeaders().getFirst("WWW-Authenticate"));
+    }
+
+    @Test
     void testHandleValidatorException() {
         var exception = mock(ValidatorException.class);
         when(exception.getMessageForDisplay(any())).thenReturn("Message");

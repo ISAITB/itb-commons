@@ -60,6 +60,7 @@ public abstract class ApplicationConfig {
     private final RateLimit rateLimit = new RateLimit();
     private final RemoteLimits remoteLimits = new RemoteLimits();
     private final Webhook webhook = new Webhook();
+    private final Auth auth = new Auth();
     private String identifier;
     private boolean supportsTestDefinitionInReportItems;
     private boolean supportsAdditionalInformationInReportItems;
@@ -356,6 +357,13 @@ public abstract class ApplicationConfig {
     }
 
     /**
+     * @return Default configuration for the authentication of calls to the GITB APIs (overridable per domain).
+     */
+    public Auth getAuth() {
+        return auth;
+    }
+
+    /**
      * @return An identifier for the validator application instance.
      */
     public String getIdentifier() {
@@ -608,6 +616,100 @@ public abstract class ApplicationConfig {
          */
         public void setIpHeader(String ipHeader) {
             this.ipHeader = ipHeader;
+        }
+    }
+
+    /**
+     * Class to hold the default (application-level) authentication requirements for the GITB APIs.
+     * <p>
+     * Configured via the {@code validator.auth.*} properties and overridable per domain.
+     */
+    public static class Auth {
+
+        private final HttpAuthProperties rest = new HttpAuthProperties();
+        private final HttpAuthProperties gitbRest = new HttpAuthProperties();
+        private final Soap soap = new Soap();
+
+        /**
+         * @return Requirements for the validator's own REST API.
+         */
+        public HttpAuthProperties getRest() {
+            return rest;
+        }
+
+        /**
+         * @return Requirements for the GITB REST API.
+         */
+        public HttpAuthProperties getGitbRest() {
+            return gitbRest;
+        }
+
+        /**
+         * @return Requirements for the GITB SOAP API.
+         */
+        public Soap getSoap() {
+            return soap;
+        }
+
+        /**
+         * Authentication properties for a REST-style API (the validator's own REST API or the GITB REST API).
+         */
+        public static class HttpAuthProperties {
+
+            private String apiKey;
+            private String apiKeyHeader = AuthConfig.DEFAULT_API_KEY_HEADER;
+            private String basicUsername;
+            private String basicPassword;
+
+            /** @return The expected API key. */
+            public String getApiKey() { return apiKey; }
+            /** @param apiKey The expected API key. */
+            public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+            /** @return The name of the header carrying the API key. */
+            public String getApiKeyHeader() { return apiKeyHeader; }
+            /** @param apiKeyHeader The name of the header carrying the API key. */
+            public void setApiKeyHeader(String apiKeyHeader) { this.apiKeyHeader = apiKeyHeader; }
+            /** @return The expected HTTP Basic username. */
+            public String getBasicUsername() { return basicUsername; }
+            /** @param basicUsername The expected HTTP Basic username. */
+            public void setBasicUsername(String basicUsername) { this.basicUsername = basicUsername; }
+            /** @return The expected HTTP Basic password. */
+            public String getBasicPassword() { return basicPassword; }
+            /** @param basicPassword The expected HTTP Basic password. */
+            public void setBasicPassword(String basicPassword) { this.basicPassword = basicPassword; }
+        }
+
+        /**
+         * Authentication properties for the GITB SOAP API.
+         */
+        public static class Soap {
+
+            private String basicUsername;
+            private String basicPassword;
+            private String tokenUsername;
+            private String tokenPassword;
+            private long tokenMaxAge = AuthConfig.DEFAULT_TOKEN_MAX_AGE.toSeconds();
+
+            /** @return The expected HTTP Basic username. */
+            public String getBasicUsername() { return basicUsername; }
+            /** @param basicUsername The expected HTTP Basic username. */
+            public void setBasicUsername(String basicUsername) { this.basicUsername = basicUsername; }
+            /** @return The expected HTTP Basic password. */
+            public String getBasicPassword() { return basicPassword; }
+            /** @param basicPassword The expected HTTP Basic password. */
+            public void setBasicPassword(String basicPassword) { this.basicPassword = basicPassword; }
+            /** @return The expected UsernameToken username. */
+            public String getTokenUsername() { return tokenUsername; }
+            /** @param tokenUsername The expected UsernameToken username. */
+            public void setTokenUsername(String tokenUsername) { this.tokenUsername = tokenUsername; }
+            /** @return The expected UsernameToken password. */
+            public String getTokenPassword() { return tokenPassword; }
+            /** @param tokenPassword The expected UsernameToken password. */
+            public void setTokenPassword(String tokenPassword) { this.tokenPassword = tokenPassword; }
+            /** @return The tolerated token age (and clock skew) in seconds. */
+            public long getTokenMaxAge() { return tokenMaxAge; }
+            /** @param tokenMaxAge The tolerated token age (and clock skew) in seconds. */
+            public void setTokenMaxAge(long tokenMaxAge) { this.tokenMaxAge = tokenMaxAge; }
         }
     }
 

@@ -51,6 +51,7 @@ public class DomainConfig {
     private Map<String, String> domainTypeAlias;
     private Map<String, List<String>> validationTypeGroups;
     private Set<ValidatorChannel> channels = new HashSet<>();
+    private AuthConfig auth = AuthConfig.none();
     private Map<String, TypedValidationArtifactInfo> artifactInfo;
     private Long maximumReportsForDetailedOutput;
     private Long maximumReportsForXmlOutput;
@@ -507,6 +508,20 @@ public class DomainConfig {
      */
     public void setChannels(Set<ValidatorChannel> channels) {
         this.channels = channels;
+    }
+
+    /**
+     * @return The authentication required for calls to this domain's GITB APIs.
+     */
+    public AuthConfig getAuth() {
+        return auth;
+    }
+
+    /**
+     * @param auth The authentication required for calls to this domain's GITB APIs.
+     */
+    public void setAuth(AuthConfig auth) {
+        this.auth = auth == null ? AuthConfig.none() : auth;
     }
 
     /**

@@ -409,4 +409,124 @@ class DomainConfigCacheTest extends BaseSpringTest {
         assertNotNull(domain5b);
         assertEquals("domain5b", domain5b.getDomainName());
     }
+
+    private DomainConfig loadAuthDomain(String domainProperties) throws IOException {
+        Files.createDirectories(Path.of(appConfig.getResourceRoot(), "authDomain"));
+        Files.writeString(Path.of(appConfig.getResourceRoot(), "authDomain", "config.properties"), "validator.type=type1\n" + domainProperties);
+        when(appConfig.getDomain()).thenReturn(Set.of("authDomain"));
+        when(appConfig.getDomainNameToDomainId()).thenReturn(Map.of("authDomain", "authDomain"));
+        when(appConfig.getDomainIdToDomainName()).thenReturn(Map.of("authDomain", "authDomain"));
+        when(appConfig.isRestrictResourcesToDomain()).thenReturn(Boolean.TRUE);
+        var cache = createDomainConfigCache();
+        cache.initBase();
+        return cache.getConfigForDomainName("authDomain");
+    }
+
+    @Test
+    void testAuthDisabledByDefault() throws IOException {
+        // The mocked application configuration returns no authentication defaults.
+        var config = loadAuthDomain("");
+        assertTrue(config.isDefined());
+        assertFalse(config.getAuth().gitbRest().isEnabled());
+        assertFalse(config.getAuth().soap().isEnabled());
+        assertEquals("ITB-API-KEY", config.getAuth().gitbRest().apiKeyHeader());
+        assertEquals(java.time.Duration.ofSeconds(300), config.getAuth().soap().tokenMaxAge());
+    }
+
+    @Test
+    void testAuthAppDefaults() throws IOException {
+        var auth = new ApplicationConfig.Auth();
+        auth.getGitbRest().setApiKey("appKey");
+        auth.getGitbRest().setApiKeyHeader("X-Key");
+        auth.getSoap().setTokenUsername("appUser");
+        auth.getSoap().setTokenPassword("appPass");
+        auth.getSoap().setTokenMaxAge(60);
+        when(appConfig.getAuth()).thenReturn(auth);
+        var config = loadAuthDomain("");
+        assertEquals("appKey", config.getAuth().gitbRest().apiKey());
+        assertEquals("X-Key", config.getAuth().gitbRest().apiKeyHeader());
+        assertTrue(config.getAuth().gitbRest().isApiKeyEnabled());
+        assertFalse(config.getAuth().gitbRest().isBasicEnabled());
+        assertTrue(config.getAuth().soap().isTokenEnabled());
+        assertFalse(config.getAuth().soap().isBasicEnabled());
+        assertEquals("appUser", config.getAuth().soap().tokenUsername());
+        assertEquals(java.time.Duration.ofSeconds(60), config.getAuth().soap().tokenMaxAge());
+    }
+
+    @Test
+    void testAuthDomainOverrides() throws IOException {
+        var auth = new ApplicationConfig.Auth();
+        auth.getGitbRest().setApiKey("appKey");
+        auth.getSoap().setBasicUsername("appUser");
+        auth.getSoap().setBasicPassword("appPass");
+        when(appConfig.getAuth()).thenReturn(auth);
+        var config = loadAuthDomain("""
+                validator.auth.gitbRest.apiKey=domainKey
+                validator.auth.gitbRest.basicUsername=bu
+                validator.auth.gitbRest.basicPassword=bp
+                validator.auth.soap.basicUsername=domainUser
+                validator.auth.soap.basicPassword=domainPass
+                validator.auth.soap.tokenMaxAge=30
+                """);
+        assertEquals("domainKey", config.getAuth().gitbRest().apiKey());
+        assertTrue(config.getAuth().gitbRest().isBasicEnabled());
+        assertEquals("domainUser", config.getAuth().soap().basicUsername());
+        assertEquals("domainPass", config.getAuth().soap().basicPassword());
+        assertEquals(java.time.Duration.ofSeconds(30), config.getAuth().soap().tokenMaxAge());
+    }
+
+    @Test
+    void testAuthRestSettingsAreIndependentOfGitbRest() throws IOException {
+        var auth = new ApplicationConfig.Auth();
+        auth.getRest().setApiKey("appRestKey");
+        auth.getGitbRest().setApiKey("appGitbKey");
+        when(appConfig.getAuth()).thenReturn(auth);
+        var config = loadAuthDomain("""
+                validator.auth.rest.apiKeyHeader=X-Rest-Key
+                validator.auth.rest.basicUsername=ru
+                validator.auth.rest.basicPassword=rp
+                """);
+        assertEquals("appRestKey", config.getAuth().rest().apiKey());
+        assertEquals("X-Rest-Key", config.getAuth().rest().apiKeyHeader());
+        assertTrue(config.getAuth().rest().isApiKeyEnabled());
+        assertTrue(config.getAuth().rest().isBasicEnabled());
+        assertEquals("ru", config.getAuth().rest().basicUsername());
+        assertEquals("appGitbKey", config.getAuth().gitbRest().apiKey());
+        assertEquals("ITB-API-KEY", config.getAuth().gitbRest().apiKeyHeader());
+        assertFalse(config.getAuth().gitbRest().isBasicEnabled());
+    }
+
+    @Test
+    void testAuthRestIncompletePairMakesDomainUndefined() throws IOException {
+        var config = loadAuthDomain("validator.auth.rest.basicPassword=onlyPassword\n");
+        assertFalse(config.isDefined());
+    }
+
+    @Test
+    void testAuthBlankDomainValueDisablesAppDefault() throws IOException {
+        var auth = new ApplicationConfig.Auth();
+        auth.getGitbRest().setApiKey("appKey");
+        when(appConfig.getAuth()).thenReturn(auth);
+        var config = loadAuthDomain("validator.auth.gitbRest.apiKey=\n");
+        assertTrue(config.isDefined());
+        assertFalse(config.getAuth().gitbRest().isEnabled());
+    }
+
+    @Test
+    void testAuthIncompletePairMakesDomainUndefined() throws IOException {
+        var config = loadAuthDomain("validator.auth.soap.basicUsername=onlyUser\n");
+        assertFalse(config.isDefined());
+    }
+
+    @Test
+    void testAuthToStringDoesNotLeakSecrets() throws IOException {
+        var config = loadAuthDomain("""
+                validator.auth.gitbRest.apiKey=topSecretKey
+                validator.auth.soap.tokenUsername=u
+                validator.auth.soap.tokenPassword=topSecretPassword
+                """);
+        var text = config.getAuth().toString();
+        assertFalse(text.contains("topSecretKey"));
+        assertFalse(text.contains("topSecretPassword"));
+    }
 }
