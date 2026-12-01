@@ -80,7 +80,7 @@ public class SoapAuthenticationInterceptor extends AbstractSoapInterceptor {
         if (auth == null || !auth.isTokenEnabled()) {
             return;
         }
-        if (!AuthenticationChecks.checkUsernameToken(extractToken(message), auth.tokenUsername(), auth.tokenPassword(), auth.tokenMaxAge(), clock.instant(), nonces)) {
+        if (!AuthenticationChecks.checkUsernameToken(extractToken(message), auth.tokenUsername(), auth.tokenPassword(), auth.tokenPasswordType(), auth.tokenMaxAge(), clock.instant(), nonces)) {
             SoapFault fault = new SoapFault("Authentication failed", new QName(AuthenticationChecks.WSSE_NS, "FailedAuthentication"));
             fault.setStatusCode(401);
             throw fault;

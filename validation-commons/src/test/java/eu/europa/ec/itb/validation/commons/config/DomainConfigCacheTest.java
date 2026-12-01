@@ -476,6 +476,32 @@ class DomainConfigCacheTest extends BaseSpringTest {
     }
 
     @Test
+    void testAuthTokenPasswordTypeDefaultsToDigest() throws IOException {
+        when(appConfig.getAuth()).thenReturn(new ApplicationConfig.Auth());
+        var config = loadAuthDomain("""
+                validator.auth.soap.tokenUsername=u
+                validator.auth.soap.tokenPassword=p
+                """);
+        assertEquals(AuthConfig.TokenPasswordType.DIGEST, config.getAuth().soap().tokenPasswordType());
+    }
+
+    @Test
+    void testAuthTokenPasswordTypeFromDomainAndApplication() throws IOException {
+        var auth = new ApplicationConfig.Auth();
+        auth.getSoap().setTokenPasswordType("text");
+        when(appConfig.getAuth()).thenReturn(auth);
+        assertEquals(AuthConfig.TokenPasswordType.TEXT, loadAuthDomain("").getAuth().soap().tokenPasswordType());
+        // The domain's value overrides the application's one, and is case-insensitive.
+        assertEquals(AuthConfig.TokenPasswordType.DIGEST, loadAuthDomain("validator.auth.soap.tokenPasswordType= Digest \n").getAuth().soap().tokenPasswordType());
+    }
+
+    @Test
+    void testAuthInvalidTokenPasswordTypeMakesDomainUndefined() throws IOException {
+        var config = loadAuthDomain("validator.auth.soap.tokenPasswordType=plain\n");
+        assertFalse(config.isDefined());
+    }
+
+    @Test
     void testAuthRestSettingsAreIndependentOfGitbRest() throws IOException {
         var auth = new ApplicationConfig.Auth();
         auth.getRest().setApiKey("appRestKey");

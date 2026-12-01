@@ -688,6 +688,7 @@ public abstract class ApplicationConfig {
             private String basicPassword;
             private String tokenUsername;
             private String tokenPassword;
+            private String tokenPasswordType;
             private long tokenMaxAge = AuthConfig.DEFAULT_TOKEN_MAX_AGE.toSeconds();
 
             /** @return The expected HTTP Basic username. */
@@ -706,6 +707,10 @@ public abstract class ApplicationConfig {
             public String getTokenPassword() { return tokenPassword; }
             /** @param tokenPassword The expected UsernameToken password. */
             public void setTokenPassword(String tokenPassword) { this.tokenPassword = tokenPassword; }
+            /** @return How UsernameToken passwords must be provided ("digest" or "text"). */
+            public String getTokenPasswordType() { return tokenPasswordType; }
+            /** @param tokenPasswordType How UsernameToken passwords must be provided ("digest" or "text"). */
+            public void setTokenPasswordType(String tokenPasswordType) { this.tokenPasswordType = tokenPasswordType; }
             /** @return The tolerated token age (and clock skew) in seconds. */
             public long getTokenMaxAge() { return tokenMaxAge; }
             /** @param tokenMaxAge The tolerated token age (and clock skew) in seconds. */

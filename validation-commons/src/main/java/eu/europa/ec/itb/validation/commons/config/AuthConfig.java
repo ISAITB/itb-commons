@@ -35,6 +35,21 @@ public record AuthConfig(HttpAuth rest, HttpAuth gitbRest, SoapAuth soap) {
     /** The default maximum age (and clock skew) tolerated for WS-Security tokens. */
     public static final Duration DEFAULT_TOKEN_MAX_AGE = Duration.ofSeconds(300);
 
+    /** The default way of providing the password of WS-Security tokens (the Test Bed's default). */
+    public static final TokenPasswordType DEFAULT_TOKEN_PASSWORD_TYPE = TokenPasswordType.DIGEST;
+
+    /**
+     * The way a WS-Security UsernameToken provides its password.
+     */
+    public enum TokenPasswordType {
+
+        /** A digest calculated from the password, a nonce and the token's creation time. */
+        DIGEST,
+        /** The password as plain text. */
+        TEXT
+
+    }
+
     /**
      * @return A configuration with no authentication required.
      */
@@ -42,7 +57,7 @@ public record AuthConfig(HttpAuth rest, HttpAuth gitbRest, SoapAuth soap) {
         return new AuthConfig(
                 new HttpAuth(DEFAULT_API_KEY_HEADER, null, null, null),
                 new HttpAuth(DEFAULT_API_KEY_HEADER, null, null, null),
-                new SoapAuth(null, null, null, null, DEFAULT_TOKEN_MAX_AGE)
+                new SoapAuth(null, null, null, null, DEFAULT_TOKEN_PASSWORD_TYPE, DEFAULT_TOKEN_MAX_AGE)
         );
     }
 
@@ -91,9 +106,10 @@ public record AuthConfig(HttpAuth rest, HttpAuth gitbRest, SoapAuth soap) {
      * @param basicPassword The expected HTTP Basic password.
      * @param tokenUsername The expected WS-Security UsernameToken username.
      * @param tokenPassword The expected WS-Security UsernameToken password.
+     * @param tokenPasswordType The only way in which the UsernameToken may provide its password.
      * @param tokenMaxAge The tolerated age (and clock skew) of a UsernameToken, also used as the nonce cache lifetime basis.
      */
-    public record SoapAuth(String basicUsername, String basicPassword, String tokenUsername, String tokenPassword, Duration tokenMaxAge) {
+    public record SoapAuth(String basicUsername, String basicPassword, String tokenUsername, String tokenPassword, TokenPasswordType tokenPasswordType, Duration tokenMaxAge) {
 
         /**
          * @return True if HTTP Basic authentication is required.
@@ -118,8 +134,8 @@ public record AuthConfig(HttpAuth rest, HttpAuth gitbRest, SoapAuth soap) {
 
         @Override
         public String toString() {
-            return "SoapAuth[basicUsername=%s, basicPassword=%s, tokenUsername=%s, tokenPassword=%s, tokenMaxAge=%s]".formatted(
-                    basicUsername, mask(basicPassword), tokenUsername, mask(tokenPassword), tokenMaxAge);
+            return "SoapAuth[basicUsername=%s, basicPassword=%s, tokenUsername=%s, tokenPassword=%s, tokenPasswordType=%s, tokenMaxAge=%s]".formatted(
+                    basicUsername, mask(basicPassword), tokenUsername, mask(tokenPassword), tokenPasswordType, tokenMaxAge);
         }
     }
 

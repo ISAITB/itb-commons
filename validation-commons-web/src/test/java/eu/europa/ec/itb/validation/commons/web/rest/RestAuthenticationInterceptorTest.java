@@ -222,7 +222,7 @@ class RestAuthenticationInterceptorTest {
     void testSoapConfigurationDoesNotAffectRest() {
         var config = mock(DomainConfig.class);
         when(config.isDefined()).thenReturn(true);
-        when(config.getAuth()).thenReturn(new AuthConfig(open(), open(), new AuthConfig.SoapAuth("u", "p", "tu", "tp", Duration.ofSeconds(60))));
+        when(config.getAuth()).thenReturn(new AuthConfig(open(), open(), new AuthConfig.SoapAuth("u", "p", "tu", "tp", AuthConfig.TokenPasswordType.DIGEST, Duration.ofSeconds(60))));
         when(cache.getConfigForDomainName("d", false, false)).thenReturn(config);
         assertTrue(call(gitbHandler, request("d")));
         assertTrue(call(restHandler, request("d")));

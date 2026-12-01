@@ -15,6 +15,8 @@
 
 package eu.europa.ec.itb.validation.commons.auth;
 
+import eu.europa.ec.itb.validation.commons.config.AuthConfig;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -146,22 +148,25 @@ public final class AuthenticationChecks {
      * @param token The received token (may be null).
      * @param expectedUsername The expected username.
      * @param expectedPassword The expected password.
-     * @param maxAge The tolerated difference between the token's creation time and now.
+     * @param expectedType The only accepted way of providing the password.
+     * @param maxAge The tolerated difference between the token's creation time and now (digest only).
      * @param now The current time.
      * @param nonces The registry used to detect replays of digest tokens.
      * @return True if the token is valid.
      */
-    public static boolean checkUsernameToken(UsernameToken token, String expectedUsername, String expectedPassword, Duration maxAge, Instant now, NonceRegistry nonces) {
+    public static boolean checkUsernameToken(UsernameToken token, String expectedUsername, String expectedPassword, AuthConfig.TokenPasswordType expectedType, Duration maxAge, Instant now, NonceRegistry nonces) {
         if (token == null) {
             return false;
         }
         boolean userMatches = secretEquals(expectedUsername, token.username());
-        if (token.passwordType() != null && token.passwordType().endsWith("#PasswordDigest")) {
-            return userMatches && checkDigest(token, expectedPassword, maxAge, now, nonces);
+        if (expectedType == AuthConfig.TokenPasswordType.TEXT) {
+            // A token that does not specify its type provides the password as text.
+            boolean typeMatches = token.passwordType() == null || token.passwordType().isEmpty() || token.passwordType().endsWith("#PasswordText");
+            boolean passwordMatches = secretEquals(expectedPassword, token.password());
+            return typeMatches && userMatches && passwordMatches;
         }
-        // Text type (or none specified).
-        boolean passwordMatches = secretEquals(expectedPassword, token.password());
-        return userMatches && passwordMatches;
+        boolean typeMatches = token.passwordType() != null && token.passwordType().endsWith("#PasswordDigest");
+        return typeMatches && userMatches && checkDigest(token, expectedPassword, maxAge, now, nonces);
     }
 
     private static boolean checkDigest(UsernameToken token, String expectedPassword, Duration maxAge, Instant now, NonceRegistry nonces) {

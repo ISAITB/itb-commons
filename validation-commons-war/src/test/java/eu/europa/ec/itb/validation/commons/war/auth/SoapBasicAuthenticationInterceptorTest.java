@@ -44,7 +44,7 @@ class SoapBasicAuthenticationInterceptorTest {
     }
 
     private static AuthConfig.SoapAuth basicAuth() {
-        return new AuthConfig.SoapAuth("user", "pass", null, null, Duration.ofSeconds(300));
+        return new AuthConfig.SoapAuth("user", "pass", null, null, AuthConfig.TokenPasswordType.DIGEST, Duration.ofSeconds(300));
     }
 
     private static String basic(String user, String password) {
@@ -110,7 +110,7 @@ class SoapBasicAuthenticationInterceptorTest {
 
     @Test
     void testTokenOnlyConfigurationLeavesWsdlOpen() {
-        domainWith("d", new AuthConfig.SoapAuth(null, null, "u", "p", Duration.ofSeconds(300)));
+        domainWith("d", new AuthConfig.SoapAuth(null, null, "u", "p", AuthConfig.TokenPasswordType.DIGEST, Duration.ofSeconds(300)));
         interceptor.handleMessage(message("/d/validation", null));
         assertAllowed();
     }
@@ -129,7 +129,7 @@ class SoapBasicAuthenticationInterceptorTest {
     @Test
     void testDomainResolvedFromPath() {
         domainWith("d1", basicAuth());
-        domainWith("d2", new AuthConfig.SoapAuth("user", "different", null, null, Duration.ofSeconds(300)));
+        domainWith("d2", new AuthConfig.SoapAuth("user", "different", null, null, AuthConfig.TokenPasswordType.DIGEST, Duration.ofSeconds(300)));
         interceptor.handleMessage(message("/d1/validation", basic("user", "pass")));
         assertAllowed();
         interceptor.handleMessage(message("/d2/validation", basic("user", "pass")));

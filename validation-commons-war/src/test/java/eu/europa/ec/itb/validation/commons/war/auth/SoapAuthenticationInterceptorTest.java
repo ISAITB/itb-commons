@@ -61,7 +61,15 @@ class SoapAuthenticationInterceptorTest {
     }
 
     private static AuthConfig.SoapAuth tokenAuth() {
-        return new AuthConfig.SoapAuth(null, null, "u", "p", Duration.ofSeconds(300));
+        return tokenAuth("p", AuthConfig.TokenPasswordType.DIGEST);
+    }
+
+    private static AuthConfig.SoapAuth textTokenAuth() {
+        return tokenAuth("p", AuthConfig.TokenPasswordType.TEXT);
+    }
+
+    private static AuthConfig.SoapAuth tokenAuth(String password, AuthConfig.TokenPasswordType type) {
+        return new AuthConfig.SoapAuth(null, null, "u", password, type, Duration.ofSeconds(300));
     }
 
     /** Load the Security header element from one of the sample envelopes. */
@@ -111,8 +119,19 @@ class SoapAuthenticationInterceptorTest {
 
     @Test
     void testValidTextToken() throws Exception {
-        domainWith("d", tokenAuth());
+        domainWith("d", textTokenAuth());
         assertDoesNotThrow(() -> interceptor.handleMessage(message("POST", "/d/validation", null, securityHeaderFrom("usernameTokenText.xml"))));
+    }
+
+    @Test
+    void testOtherPasswordTypeRejected() throws Exception {
+        // Correct credentials, but not provided in the configured way.
+        domainWith("digest", tokenAuth());
+        var text = securityHeaderFrom("usernameTokenText.xml");
+        assertRejected(() -> interceptor.handleMessage(message("POST", "/digest/validation", null, text)));
+        domainWith("text", textTokenAuth());
+        var digest = securityHeaderFrom("usernameTokenDigest.xml");
+        assertRejected(() -> interceptor.handleMessage(message("POST", "/text/validation", null, digest)));
     }
 
     @Test
@@ -141,9 +160,10 @@ class SoapAuthenticationInterceptorTest {
 
     @Test
     void testWrongPasswordRejected() throws Exception {
-        domainWith("d", new AuthConfig.SoapAuth(null, null, "u", "other", Duration.ofSeconds(300)));
+        domainWith("d", tokenAuth("other", AuthConfig.TokenPasswordType.TEXT));
         var text = securityHeaderFrom("usernameTokenText.xml");
         assertRejected(() -> interceptor.handleMessage(message("POST", "/d/validation", null, text)));
+        domainWith("d", tokenAuth("other", AuthConfig.TokenPasswordType.DIGEST));
         var digest = securityHeaderFrom("usernameTokenDigest.xml");
         assertRejected(() -> interceptor.handleMessage(message("POST", "/d/validation", null, digest)));
     }
@@ -157,13 +177,13 @@ class SoapAuthenticationInterceptorTest {
     @Test
     void testBasicIsNotCheckedHere() {
         // Basic authentication is the responsibility of SoapBasicAuthenticationInterceptor.
-        domainWith("d", new AuthConfig.SoapAuth("user", "pass", null, null, Duration.ofSeconds(300)));
+        domainWith("d", new AuthConfig.SoapAuth("user", "pass", null, null, AuthConfig.TokenPasswordType.DIGEST, Duration.ofSeconds(300)));
         assertDoesNotThrow(() -> interceptor.handleMessage(message("POST", "/d/validation", null)));
     }
 
     @Test
     void testTokenStillRequiredWhenBasicAlsoConfigured() throws Exception {
-        domainWith("d", new AuthConfig.SoapAuth("user", "pass", "u", "p", Duration.ofSeconds(300)));
+        domainWith("d", new AuthConfig.SoapAuth("user", "pass", "u", "p", AuthConfig.TokenPasswordType.TEXT, Duration.ofSeconds(300)));
         var token = securityHeaderFrom("usernameTokenText.xml");
         assertDoesNotThrow(() -> interceptor.handleMessage(message("POST", "/d/validation", basic("user", "pass"), token)));
         assertRejected(() -> interceptor.handleMessage(message("POST", "/d/validation", basic("user", "pass"))));
@@ -190,8 +210,8 @@ class SoapAuthenticationInterceptorTest {
 
     @Test
     void testDomainResolvedFromPathPerDomain() throws Exception {
-        domainWith("d1", tokenAuth());
-        domainWith("d2", new AuthConfig.SoapAuth(null, null, "u", "different", Duration.ofSeconds(300)));
+        domainWith("d1", textTokenAuth());
+        domainWith("d2", tokenAuth("different", AuthConfig.TokenPasswordType.TEXT));
         var token = securityHeaderFrom("usernameTokenText.xml");
         assertDoesNotThrow(() -> interceptor.handleMessage(message("POST", "/d1/validation", null, token)));
         assertRejected(() -> interceptor.handleMessage(message("POST", "/d2/validation", null, token)));

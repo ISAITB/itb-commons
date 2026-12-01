@@ -10,6 +10,8 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 
+import static eu.europa.ec.itb.validation.commons.config.AuthConfig.TokenPasswordType.DIGEST;
+import static eu.europa.ec.itb.validation.commons.config.AuthConfig.TokenPasswordType.TEXT;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AuthenticationChecksTest {
@@ -93,18 +95,31 @@ class AuthenticationChecksTest {
     @Test
     void testTextToken() {
         var registry = new SetNonceRegistry();
-        assertTrue(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", TEXT, MAX_AGE, NOW, registry));
         // No type means text.
-        assertTrue(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", null, null, null), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "x", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("x", "p", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(null, "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", null, null, null), "u", "p", TEXT, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "x", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", TEXT, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("x", "p", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", TEXT, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(null, "u", "p", TEXT, MAX_AGE, NOW, registry));
+    }
+
+    @Test
+    void testOnlyTheExpectedPasswordTypeIsAccepted() throws Exception {
+        var registry = new SetNonceRegistry();
+        // A valid digest token when text is expected.
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW), "u", "p", TEXT, MAX_AGE, NOW, registry));
+        // A valid text token (explicit or implied) when a digest is expected.
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", AuthenticationChecks.PASSWORD_TYPE_TEXT, null, null), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", null, null, null), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        // An unknown type is not considered as text.
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", "p", "urn:other", null, null), "u", "p", TEXT, MAX_AGE, NOW, registry));
+        assertTrue(registry.seen.isEmpty());
     }
 
     @Test
     void testDigestValid() throws Exception {
         var registry = new SetNonceRegistry();
-        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW), "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW), "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
     @Test
@@ -116,46 +131,46 @@ class AuthenticationChecksTest {
     @Test
     void testDigestWrongPassword() throws Exception {
         var registry = new SetNonceRegistry();
-        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "wrong", NONCE, NOW), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("x", "p", NONCE, NOW), "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "wrong", NONCE, NOW), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("x", "p", NONCE, NOW), "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
     @Test
     void testDigestFailureDoesNotRegisterNonce() throws Exception {
         var registry = new SetNonceRegistry();
-        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "wrong", NONCE, NOW), "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "wrong", NONCE, NOW), "u", "p", DIGEST, MAX_AGE, NOW, registry));
         assertTrue(registry.seen.isEmpty());
         // The legitimate call using the same nonce still works.
-        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW), "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW), "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
     @Test
     void testDigestReplay() throws Exception {
         var registry = new SetNonceRegistry();
         var token = digestToken("u", "p", NONCE, NOW);
-        assertTrue(AuthenticationChecks.checkUsernameToken(token, "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(token, "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(token, "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(token, "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
     @Test
     void testDigestCreatedOutsideWindow() throws Exception {
         var registry = new SetNonceRegistry();
         // Expired.
-        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.minus(MAX_AGE).minusSeconds(1)), "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.minus(MAX_AGE).minusSeconds(1)), "u", "p", DIGEST, MAX_AGE, NOW, registry));
         // Too far in the future.
-        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.plus(MAX_AGE).plusSeconds(1)), "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.plus(MAX_AGE).plusSeconds(1)), "u", "p", DIGEST, MAX_AGE, NOW, registry));
         // Edge of the window is accepted.
-        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.minus(MAX_AGE)), "u", "p", MAX_AGE, NOW, registry));
+        assertTrue(AuthenticationChecks.checkUsernameToken(digestToken("u", "p", NONCE, NOW.minus(MAX_AGE)), "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
     @Test
     void testDigestMissingParts() throws Exception {
         var registry = new SetNonceRegistry();
         var valid = digestToken("u", "p", NONCE, NOW);
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), null, valid.created()), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), NONCE, null), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), NONCE, "not-a-date"), "u", "p", MAX_AGE, NOW, registry));
-        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), "!!!", valid.created()), "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), null, valid.created()), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), NONCE, null), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), NONCE, "not-a-date"), "u", "p", DIGEST, MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(new UsernameToken("u", valid.password(), valid.passwordType(), "!!!", valid.created()), "u", "p", DIGEST, MAX_AGE, NOW, registry));
         assertTrue(registry.seen.isEmpty());
     }
 
@@ -164,7 +179,7 @@ class AuthenticationChecksTest {
         // A digest-type token must not be accepted by sending the password itself.
         var registry = new SetNonceRegistry();
         var token = new UsernameToken("u", "p", AuthenticationChecks.PASSWORD_TYPE_DIGEST, NONCE, NOW.toString());
-        assertFalse(AuthenticationChecks.checkUsernameToken(token, "u", "p", MAX_AGE, NOW, registry));
+        assertFalse(AuthenticationChecks.checkUsernameToken(token, "u", "p", DIGEST, MAX_AGE, NOW, registry));
     }
 
 }
