@@ -91,7 +91,7 @@
         <version.owaspHtmlSanitizer>20261011.1</version.owaspHtmlSanitizer>
         <version.bouncycastle>1.87</version.bouncycastle>
         <version.batik>1.20</version.batik>
-        <version.bucket4j>8.20.0</version.bucket4j>
+        <version.bucket4j>8.23.0</version.bucket4j>
         <version.caffeine>3.3.0</version.caffeine>
         <version.mockito>5.23.0</version.mockito>
         <version.asm>9.11.1</version.asm>
