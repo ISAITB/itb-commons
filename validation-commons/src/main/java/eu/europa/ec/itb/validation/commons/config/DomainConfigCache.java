@@ -355,6 +355,7 @@ public abstract class DomainConfigCache <T extends DomainConfig> {
                     }
                     Set<ValidatorChannel> supportedChannels = new HashSet<>(Arrays.asList(getSupportedChannels()));
                     domainConfig.setChannels(Arrays.stream(StringUtils.split(config.getString("validator.channels", getDefaultChannelsStr()), ',')).map(String::trim).map(name -> toValidatorChannel(supportedChannels, name)).collect(Collectors.toSet()));
+                    domainConfig.setAuth(parseAuthConfig(config));
                     // Parse plugins - start
                     Path domainRootPath = Paths.get(appConfig.getResourceRoot(), domainConfig.getDomain());
                     Function<Map<String, String>, PluginInfo> pluginConfigMapper = (Map<String, String> values) -> {
@@ -427,6 +428,97 @@ public abstract class DomainConfigCache <T extends DomainConfig> {
             domainConfigs.put(domain, domainConfigToReturn);
         }
         return domainConfigToReturn;
+    }
+
+    /**
+     * Read a string property, treating blank values as not set.
+     *
+     * @param config The configuration.
+     * @param key The property key.
+     * @param appDefault The application-level default (used only if the key is not defined for the domain).
+     * @return The value or null.
+     */
+    private String authValue(Configuration config, String key, String appDefault) {
+        return StringUtils.defaultIfEmpty(StringUtils.trim(config.getString(key, appDefault)), null);
+    }
+
+    /**
+     * Parse the authentication requirements for the domain's APIs, using the application-level values as defaults.
+     *
+     * @param config The domain configuration properties.
+     * @return The authentication configuration.
+     * @throws IllegalStateException If a username is configured without its password (or vice-versa), or the token
+     * password type is invalid.
+     */
+    private AuthConfig parseAuthConfig(Configuration config) {
+        // Fall back to empty defaults if no application-level authentication configuration is available.
+        var appAuth = Objects.requireNonNullElseGet(appConfig.getAuth(), ApplicationConfig.Auth::new);
+        var soapDefaults = appAuth.getSoap();
+        var rest = parseHttpAuth(config, "validator.auth.rest", appAuth.getRest());
+        var gitbRest = parseHttpAuth(config, "validator.auth.gitbRest", appAuth.getGitbRest());
+        long maxAge = config.getLong("validator.auth.soap.tokenMaxAge", soapDefaults.getTokenMaxAge());
+        var soap = new AuthConfig.SoapAuth(
+                authValue(config, "validator.auth.soap.basicUsername", soapDefaults.getBasicUsername()),
+                authValue(config, "validator.auth.soap.basicPassword", soapDefaults.getBasicPassword()),
+                authValue(config, "validator.auth.soap.tokenUsername", soapDefaults.getTokenUsername()),
+                authValue(config, "validator.auth.soap.tokenPassword", soapDefaults.getTokenPassword()),
+                parseTokenPasswordType(authValue(config, "validator.auth.soap.tokenPasswordType", soapDefaults.getTokenPasswordType())),
+                maxAge > 0 ? java.time.Duration.ofSeconds(maxAge) : AuthConfig.DEFAULT_TOKEN_MAX_AGE
+        );
+        checkAuthPair(soap.basicUsername(), soap.basicPassword(), "validator.auth.soap.basic");
+        checkAuthPair(soap.tokenUsername(), soap.tokenPassword(), "validator.auth.soap.token");
+        return new AuthConfig(rest, gitbRest, soap);
+    }
+
+    /**
+     * Parse the way in which WS-Security UsernameToken passwords must be provided.
+     *
+     * @param value The configured value ("digest" or "text", case-insensitive), or null if not configured.
+     * @return The type, being the default one if not configured.
+     * @throws IllegalStateException If the value is not supported.
+     */
+    private AuthConfig.TokenPasswordType parseTokenPasswordType(String value) {
+        if (value == null) {
+            return AuthConfig.DEFAULT_TOKEN_PASSWORD_TYPE;
+        }
+        return Arrays.stream(AuthConfig.TokenPasswordType.values())
+                .filter(type -> type.name().equalsIgnoreCase(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Invalid value [%s] for validator.auth.soap.tokenPasswordType (expected 'digest' or 'text')".formatted(value)));
+    }
+
+    /**
+     * Parse the authentication requirements for a REST-style API.
+     *
+     * @param config The domain configuration properties.
+     * @param prefix The property prefix (e.g. validator.auth.rest).
+     * @param defaults The application-level defaults.
+     * @return The requirements.
+     * @throws IllegalStateException If a Basic username is configured without its password (or vice-versa).
+     */
+    private AuthConfig.HttpAuth parseHttpAuth(Configuration config, String prefix, ApplicationConfig.Auth.HttpAuthProperties defaults) {
+        var apiKeyHeader = authValue(config, prefix + ".apiKeyHeader", defaults.getApiKeyHeader());
+        var auth = new AuthConfig.HttpAuth(
+                apiKeyHeader == null ? AuthConfig.DEFAULT_API_KEY_HEADER : apiKeyHeader,
+                authValue(config, prefix + ".apiKey", defaults.getApiKey()),
+                authValue(config, prefix + ".basicUsername", defaults.getBasicUsername()),
+                authValue(config, prefix + ".basicPassword", defaults.getBasicPassword())
+        );
+        checkAuthPair(auth.basicUsername(), auth.basicPassword(), prefix + ".basic");
+        return auth;
+    }
+
+    /**
+     * Ensure that a username and password are either both set or both missing.
+     *
+     * @param username The username.
+     * @param password The password.
+     * @param prefix The property prefix (for the error message).
+     */
+    private void checkAuthPair(String username, String password, String prefix) {
+        if ((username == null) != (password == null)) {
+            throw new IllegalStateException("Authentication properties [%sUsername] and [%sPassword] must be provided together".formatted(prefix, prefix));
+        }
     }
 
     /**

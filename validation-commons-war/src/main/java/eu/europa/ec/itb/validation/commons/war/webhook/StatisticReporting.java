@@ -188,9 +188,28 @@ public abstract class StatisticReporting {
      * @param joinPoint The original call's information.
      */
     protected void handleRestCallContext(JoinPoint joinPoint) {
+        handleHttpCallContext(joinPoint, StatisticReportingConstants.REST_API);
+    }
+
+    /**
+     * Common advice processing for all GITB REST API calls.
+     *
+     * @param joinPoint The original call's information.
+     */
+    protected void handleGitbRestCallContext(JoinPoint joinPoint) {
+        handleHttpCallContext(joinPoint, StatisticReportingConstants.GITB_REST_API);
+    }
+
+    /**
+     * Common advice processing for REST-style API calls.
+     *
+     * @param joinPoint The original call's information.
+     * @param api The specific API type.
+     */
+    private void handleHttpCallContext(JoinPoint joinPoint, String api) {
         String ip;
         Map<String, String> contextParams = new HashMap<>();
-        contextParams.put(StatisticReportingConstants.PARAM_API, StatisticReportingConstants.REST_API);
+        contextParams.put(StatisticReportingConstants.PARAM_API, api);
         if (config.getWebhook().isStatisticsEnableCountryDetection()) {
             HttpServletRequest request = getHttpRequest(joinPoint);
             if (request != null) {

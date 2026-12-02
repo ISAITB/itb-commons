@@ -27,7 +27,9 @@ public enum RateLimitPolicy {
     /** Validation through the REST API (multiple validations in a single call). */
     REST_VALIDATE_MULTIPLE("restValidateMultiple", 30),
     /** Validation through the SOAP API. */
-    SOAP_VALIDATE("soapValidate", 60);
+    SOAP_VALIDATE("soapValidate", 60),
+    /** Validation through the GITB REST API. */
+    GITB_REST_VALIDATE("gitbRestValidate", 60);
 
     private final String configurationKey;
     private final long defaultCapacity;

@@ -550,6 +550,41 @@ public class Utils {
     }
 
     /**
+     * Resolve the locale to use for a request from the provided candidates, given in order of precedence.
+     * <p>
+     * Candidates that are null, blank, invalid or unsupported by the domain are skipped. Values may use a hyphen or an
+     * underscore as separator (e.g. "fr-BE" or "fr_BE"). If a candidate is not supported as such but its language is,
+     * the language-only locale is used. If no candidate can be used, the domain's default locale is returned.
+     * This method never throws an exception due to an invalid value.
+     *
+     * @param domainConfig The domain configuration.
+     * @param candidates The candidate locale values, in order of precedence.
+     * @return The locale to use.
+     */
+    public static Locale resolveRequestLocale(DomainConfig domainConfig, String... candidates) {
+        if (candidates != null) {
+            var available = domainConfig.getAvailableLocales();
+            for (var candidate : candidates) {
+                if (candidate == null || candidate.isBlank() || available == null) {
+                    continue;
+                }
+                var locale = Locale.forLanguageTag(candidate.trim().replace('_', '-'));
+                if (locale.getLanguage().isEmpty()) {
+                    continue;
+                }
+                if (available.contains(locale)) {
+                    return locale;
+                }
+                var languageOnly = new Locale(locale.getLanguage());
+                if (available.contains(languageOnly)) {
+                    return languageOnly;
+                }
+            }
+        }
+        return domainConfig.getDefaultLocale();
+    }
+
+    /**
      * Read a TAR instance from the provided TAR XML file.
      *
      * @param tarXml The XML file to read.

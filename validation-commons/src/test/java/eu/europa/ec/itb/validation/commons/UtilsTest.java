@@ -296,6 +296,30 @@ class UtilsTest extends BaseTest {
     }
 
     @Test
+    void testResolveRequestLocale() {
+        var domain = mock(DomainConfig.class);
+        when(domain.getDefaultLocale()).thenReturn(Locale.ENGLISH);
+        when(domain.getAvailableLocales()).thenReturn(Set.of(Locale.ENGLISH, Locale.FRENCH, Locale.GERMAN));
+        // Order of precedence.
+        assertEquals(Locale.GERMAN, Utils.resolveRequestLocale(domain, "de", "fr"));
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, null, "fr"));
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, " fr "));
+        // Invalid values fall through without exceptions.
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "@@", "fr"));
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "x_y_z_", "", "  ", "fr"));
+        // Unsupported values fall through.
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "it", "fr"));
+        // Regional variants map to the supported language.
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "fr-BE"));
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "fr_BE"));
+        assertEquals(Locale.FRENCH, Utils.resolveRequestLocale(domain, "fr-be"));
+        // Defaults.
+        assertEquals(Locale.ENGLISH, Utils.resolveRequestLocale(domain, "it", "@@"));
+        assertEquals(Locale.ENGLISH, Utils.resolveRequestLocale(domain, (String) null, null));
+        assertEquals(Locale.ENGLISH, Utils.resolveRequestLocale(domain));
+    }
+
+    @Test
     void testToTARWithFileError() {
         var tmpFolderAsFile = tmpFolder.toFile();
         assertThrows(IllegalStateException.class, () -> Utils.toTAR(tmpFolderAsFile));

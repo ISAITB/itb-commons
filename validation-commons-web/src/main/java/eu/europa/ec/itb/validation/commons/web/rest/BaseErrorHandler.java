@@ -18,6 +18,7 @@ package eu.europa.ec.itb.validation.commons.web.rest;
 import eu.europa.ec.itb.validation.commons.LocalisationHelper;
 import eu.europa.ec.itb.validation.commons.error.ValidatorException;
 import eu.europa.ec.itb.validation.commons.web.errors.NotFoundException;
+import eu.europa.ec.itb.validation.commons.web.errors.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -50,6 +51,24 @@ public class BaseErrorHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(BaseErrorHandler.class);
     private static final String LOCALISER_ATTRIBUTE = BaseErrorHandler.class.getName() + ".LOCALISER";
+
+    /**
+     * Handle failures to provide the required authentication.
+     *
+     * @param ex The exception.
+     * @param request The current request.
+     * @return The response.
+     */
+    @ExceptionHandler(value = {UnauthorizedException.class})
+    protected ResponseEntity<Object> handleUnauthorized(UnauthorizedException ex, WebRequest request) {
+        LOG.debug("Rejected call with missing or invalid authentication");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (ex.isBasicChallenge()) {
+            headers.set(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"validator\"");
+        }
+        return handleExceptionInternal(ex, new ErrorInfo("Authentication failed"), headers, HttpStatus.UNAUTHORIZED, request);
+    }
 
     /**
      * Handle the "not found" errors. These typically link to a domain being requested that is not configured or

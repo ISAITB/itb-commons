@@ -20,6 +20,10 @@
             <artifactId>gitb-types-jakarta</artifactId>
         </dependency>
         <dependency>
+            <groupId>eu.europa.ec.itb</groupId>
+            <artifactId>gitb-types-model</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
         </dependency>

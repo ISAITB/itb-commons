@@ -137,6 +137,7 @@ public abstract class BaseRestController <T extends WebDomainConfig, X extends A
     @ApiResponse(responseCode = "200", description = "Success", content = { @Content(schema = @Schema()) })
     @ApiResponse(responseCode = "500", description = "Error (If a problem occurred with processing the request)", content = @Content)
     @ApiResponse(responseCode = "404", description = "Not found (for an invalid domain value)", content = @Content)
+    @AuthExempt
     @GetMapping(value = {"/api/healthcheck", "/{domain}/api/healthcheck"}, consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> healthCheck(
             @Parameter(name = "domain", description = "A fixed value corresponding to the specific validation domain.",
@@ -196,6 +197,17 @@ public abstract class BaseRestController <T extends WebDomainConfig, X extends A
      * @return The helper to use to localise the request's messages.
      */
     protected LocalisationHelper recordErrorLocaliser(T domainConfig, String requestedLocale) {
+        return recordLocaliserFor(domainConfig, requestedLocale);
+    }
+
+    /**
+     * Static variant of {@link #recordErrorLocaliser(WebDomainConfig, String)}, shared with other REST controllers.
+     *
+     * @param domainConfig The domain configuration.
+     * @param requestedLocale The requested locale (can be null).
+     * @return The helper to use to localise the request's messages.
+     */
+    public static LocalisationHelper recordLocaliserFor(WebDomainConfig domainConfig, String requestedLocale) {
         Locale locale = null;
         try {
             locale = LocaleUtils.toLocale(requestedLocale);
