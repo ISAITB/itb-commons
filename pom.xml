@@ -52,7 +52,7 @@
         <version.thymeleaf>3.1.7.RELEASE</version.thymeleaf>
         <version.jakartaAnnotationApi>2.1.1</version.jakartaAnnotationApi>
         <version.gitbTypes>1.30.0</version.gitbTypes>
-        <version.commonsLang>3.20.0</version.commonsLang>
+        <version.commonsLang>3.22.0</version.commonsLang>
         <version.commonsConfiguration>2.15.1</version.commonsConfiguration>
         <version.commonsCodec>1.23.0</version.commonsCodec>
         <version.commonsIo>2.22.0</version.commonsIo>
