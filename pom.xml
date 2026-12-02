@@ -49,6 +49,7 @@
         <ossIndexPassword>ossIndexPassword</ossIndexPassword>
         <version.springBoot>4.1.3</version.springBoot> <!-- When upgrading adapt Tomcat version (below) as needed. -->
         <version.tomcat>11.0.29</version.tomcat>
+        <version.thymeleaf>3.1.7.RELEASE</version.thymeleaf>
         <version.jakartaAnnotationApi>2.1.1</version.jakartaAnnotationApi>
         <version.gitbTypes>1.30.0</version.gitbTypes>
         <version.commonsLang>3.20.0</version.commonsLang>
@@ -469,6 +470,11 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-thymeleaf</artifactId>
                 <version>${version.springBoot}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.thymeleaf</groupId>
+                <artifactId>thymeleaf-spring6</artifactId>
+                <version>${version.thymeleaf}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
