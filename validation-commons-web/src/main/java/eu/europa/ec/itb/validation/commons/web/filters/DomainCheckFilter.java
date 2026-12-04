@@ -67,13 +67,23 @@ public class DomainCheckFilter <Y extends WebDomainConfig, X extends WebDomainCo
             uploadRequest = true;
         }
         if (uploadRequest) {
-            var domainName = extractDomainName(request);
-            if (domainName == null) {
-                logger.error("No domain could be determined from upload request");
-                throw new NotFoundException();
-            } else {
-                var domainConfig = validateDomain(domainName, isMinimal);
-                request.setAttribute(WebDomainConfig.DOMAIN_CONFIG_REQUEST_ATTRIBUTE, domainConfig);
+            try {
+                var domainName = extractDomainName(request);
+                if (domainName == null) {
+                    logger.error("No domain could be determined from upload request");
+                    throw new NotFoundException();
+                } else {
+                    var domainConfig = validateDomain(domainName, isMinimal);
+                    request.setAttribute(WebDomainConfig.DOMAIN_CONFIG_REQUEST_ATTRIBUTE, domainConfig);
+                }
+            } catch (NotFoundException e) {
+                /*
+                 * Exceptions thrown from servlet filters are not resolved by Spring MVC (which would apply the exception's
+                 * 404 status) and would instead result in a 500 error. Send the 404 explicitly, triggering the standard
+                 * error dispatch (handled by the WebErrorController).
+                 */
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
             }
             // Record whether this is a form submission from the validator's own UI.
             setSelfSubmittedFlag(request);

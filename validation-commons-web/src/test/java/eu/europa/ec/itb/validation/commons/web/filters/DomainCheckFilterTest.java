@@ -4,7 +4,6 @@ import eu.europa.ec.itb.validation.commons.ValidatorChannel;
 import eu.europa.ec.itb.validation.commons.config.WebDomainConfig;
 import eu.europa.ec.itb.validation.commons.config.WebDomainConfigCache;
 import eu.europa.ec.itb.validation.commons.web.Constants;
-import eu.europa.ec.itb.validation.commons.web.errors.NotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -81,58 +80,85 @@ class DomainCheckFilterTest {
         return request;
     }
 
-    @Test
-    void testValidateDomainNoForm() {
-        var request = getRequest("/domainWithoutForm/upload", null, false, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    /**
+     * Assert that the request is rejected with a 404 response (and not an exception that would result in a 500).
+     */
+    private void assertNotFound(HttpServletRequest request) throws Exception {
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        assertDoesNotThrow(() -> filter.doFilterInternal(request, response, chain));
+        verify(response, times(1)).sendError(HttpServletResponse.SC_NOT_FOUND);
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    /**
+     * Assert that the request is allowed to proceed.
+     */
+    private void assertProceeds(HttpServletRequest request) throws Exception {
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        assertDoesNotThrow(() -> filter.doFilterInternal(request, response, chain));
+        verify(response, never()).sendError(anyInt());
+        verify(chain, times(1)).doFilter(request, response);
     }
 
     @Test
-    void testValidateDomainNull() {
-        var request = getRequest("/nullDomain/upload", null, false, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainNoForm() throws Exception {
+        assertNotFound(getRequest("/domainWithoutForm/upload", null, false, "self"));
     }
 
     @Test
-    void testValidateDomainNotDefined() {
-        var request = getRequest("/domainNotDefined/upload", null, false, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainNull() throws Exception {
+        assertNotFound(getRequest("/nullDomain/upload", null, false, "self"));
     }
 
     @Test
-    void testValidateDomainForMinimalUIOK() {
-        var request = getRequest("/domainWithForm/uploadm", "domainWithForm", true, "self");
-        assertDoesNotThrow(() -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainNotDefined() throws Exception {
+        assertNotFound(getRequest("/domainNotDefined/upload", null, false, "self"));
     }
 
     @Test
-    void testValidateDomainForMinimalEmbeddedUIOK() {
-        var request = getRequest("/domainWithForm/uploadm", "domainWithForm", true, "self");
-        assertDoesNotThrow(() -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainOK() throws Exception {
+        assertProceeds(getRequest("/domainWithForm/upload", "domainWithForm", false, "self"));
     }
 
     @Test
-    void testValidateDomainForMinimalEmbeddedUIResultsOK() {
-        var request = getRequest("/domainWithForm/uploadm", "domainWithForm", true, null);
-        assertDoesNotThrow(() -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainForMinimalUIOK() throws Exception {
+        assertProceeds(getRequest("/domainWithForm/uploadm", "domainWithForm", true, "self"));
     }
 
     @Test
-    void testValidateDomainForMinimalUINOK() {
-        var request = getRequest("/domainWithoutMinimalUI/uploadm", null, true, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainForMinimalEmbeddedUIOK() throws Exception {
+        assertProceeds(getRequest("/domainWithForm/uploadm", "domainWithForm", true, "self"));
     }
 
     @Test
-    void testUnableToDetermineDomain() {
-        var request = getRequest("///uploadm", null, true, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainForMinimalEmbeddedUIResultsOK() throws Exception {
+        assertProceeds(getRequest("/domainWithForm/uploadm", "domainWithForm", true, null));
     }
 
     @Test
-    void testUnexpectedError() {
-        var request = getRequest("/domainWithNPE/uploadm", "domainWithNPE", true, "self");
-        assertThrows(NotFoundException.class, () -> filter.doFilterInternal(request, mock(HttpServletResponse.class), mock(FilterChain.class)));
+    void testValidateDomainForMinimalUINOK() throws Exception {
+        assertNotFound(getRequest("/domainWithoutMinimalUI/uploadm", null, true, "self"));
+    }
+
+    @Test
+    void testUnableToDetermineDomain() throws Exception {
+        assertNotFound(getRequest("///uploadm", null, true, "self"));
+    }
+
+    @Test
+    void testUnexpectedError() throws Exception {
+        assertNotFound(getRequest("/domainWithNPE/uploadm", "domainWithNPE", true, "self"));
+    }
+
+    @Test
+    void testNonUploadRequestNotChecked() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        when(request.getRequestURI()).thenReturn("/domainNotDefined/api/info");
+        when(request.getServletPath()).thenReturn("/domainNotDefined/api/info");
+        assertProceeds(request);
+        verifyNoInteractions(domainConfigCache);
     }
 
 }
