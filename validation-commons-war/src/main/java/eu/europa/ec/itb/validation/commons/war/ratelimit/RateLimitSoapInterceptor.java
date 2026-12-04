@@ -17,16 +17,21 @@ package eu.europa.ec.itb.validation.commons.war.ratelimit;
 
 import eu.europa.ec.itb.validation.commons.RateLimitPolicy;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.phase.AbstractPhaseInterceptor;
 import org.apache.cxf.phase.Phase;
 import org.apache.cxf.transport.http.AbstractHTTPDestination;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * CXF interceptor used to apply rate limit checks for SOAP validation calls.
  */
 public class RateLimitSoapInterceptor extends AbstractPhaseInterceptor<SoapMessage> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RateLimitSoapInterceptor.class);
 
     private final RateLimiterService rateLimiter;
     private final RateLimitKeyGenerator keyGenerator;
@@ -52,13 +57,23 @@ public class RateLimitSoapInterceptor extends AbstractPhaseInterceptor<SoapMessa
     @Override
     public void handleMessage(SoapMessage soapMessage) throws Fault {
         String operation = determineOperation(soapMessage);
-        if ("validate".equals(operation)) {
+        if (operation == null) {
+            // Not something we can rate limit - let CXF handle the message as it would without rate limiting.
+            LOG.debug("Unable to determine operation from received SOAP message. Skipping rate limit check.");
+        } else if ("validate".equals(operation)) {
             HttpServletRequest request = (HttpServletRequest) soapMessage.get(AbstractHTTPDestination.HTTP_REQUEST);
             if (request != null) {
                 String key = keyGenerator.generate(request, RateLimitPolicy.SOAP_VALIDATE);
                 RateLimitCheckResult result = rateLimiter.tryConsume(key, RateLimitPolicy.SOAP_VALIDATE);
                 if (!result.proceed()) {
-                    throw new Fault(new RuntimeException("Validation rate limit exceeded. Try again after %s second(s).".formatted(result.secondsToWaitForRetry())));
+                    HttpServletResponse response = (HttpServletResponse) soapMessage.get(AbstractHTTPDestination.HTTP_RESPONSE);
+                    if (response != null) {
+                        response.setHeader("Retry-After", String.valueOf(result.secondsToWaitForRetry()));
+                    }
+                    Fault fault = new Fault(new RuntimeException("Validation rate limit exceeded. Try again after %s second(s).".formatted(result.secondsToWaitForRetry())));
+                    // Flag this as a client-side fault (soap:Client / env:Sender) to distinguish it from server errors.
+                    fault.setFaultCode(Fault.FAULT_CODE_CLIENT);
+                    throw fault;
                 }
             }
         }
@@ -68,7 +83,7 @@ public class RateLimitSoapInterceptor extends AbstractPhaseInterceptor<SoapMessa
      * Determine the name of the requested operation.
      *
      * @param soapMessage The SOAP message.
-     * @return The operation name.
+     * @return The operation name (null if it cannot be determined).
      */
     private String determineOperation(SoapMessage soapMessage) {
         String operation = null;
@@ -86,9 +101,6 @@ public class RateLimitSoapInterceptor extends AbstractPhaseInterceptor<SoapMessa
                     }
                 }
             }
-        }
-        if (operation == null) {
-            throw new Fault(new RuntimeException("Unable to determine operation from received SOAP message"));
         }
         return operation;
     }

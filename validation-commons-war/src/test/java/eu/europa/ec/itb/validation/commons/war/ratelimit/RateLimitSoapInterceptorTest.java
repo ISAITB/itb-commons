@@ -2,6 +2,7 @@ package eu.europa.ec.itb.validation.commons.war.ratelimit;
 
 import eu.europa.ec.itb.validation.commons.RateLimitPolicy;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.message.Exchange;
@@ -14,10 +15,14 @@ import org.mockito.stubbing.Answer;
 import javax.xml.namespace.QName;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class RateLimitSoapInterceptorTest {
@@ -74,8 +79,26 @@ class RateLimitSoapInterceptorTest {
         when(bindingOperationInfo.getOperationInfo()).thenReturn(operationInfo);
         when(operationInfo.getName()).thenReturn(new QName("validate"));
         when(message.get(AbstractHTTPDestination.HTTP_REQUEST)).thenReturn(request);
+        var response = mock(HttpServletResponse.class);
+        when(message.get(AbstractHTTPDestination.HTTP_RESPONSE)).thenReturn(response);
         var interceptor = new RateLimitSoapInterceptor(rateLimiter, keyGenerator);
-        assertThrows(Fault.class, () -> interceptor.handleMessage(message));
+        var fault = assertThrows(Fault.class, () -> interceptor.handleMessage(message));
+        assertEquals(Fault.FAULT_CODE_CLIENT, fault.getFaultCode());
+        verify(response, times(1)).setHeader("Retry-After", "10");
+    }
+
+    @Test
+    void testProceedForUnknownOperation() {
+        var rateLimiter = mock(RateLimiterService.class);
+        var keyGenerator = mock(RateLimitKeyGenerator.class);
+        var message = mock(SoapMessage.class);
+        var exchange = mock(Exchange.class);
+        when(message.getExchange()).thenReturn(exchange);
+        when(exchange.getBindingOperationInfo()).thenReturn(null);
+        var interceptor = new RateLimitSoapInterceptor(rateLimiter, keyGenerator);
+        assertDoesNotThrow(() -> interceptor.handleMessage(message));
+        assertDoesNotThrow(() -> interceptor.handleMessage(null));
+        verifyNoInteractions(rateLimiter);
     }
 
     @Test
