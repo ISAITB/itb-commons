@@ -160,7 +160,7 @@
 
     <scm>
         <developerConnection>scm:git:https://webgate.ec.europa.eu/CITnet/stash/scm/itb/itb-commons.git</developerConnection>
-        <tag>1.12.0</tag>
+        <tag>1.14.0</tag>
     </scm>
 
     <build>
