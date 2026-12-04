@@ -73,6 +73,33 @@ class RateLimiterServiceTest extends BaseTest {
     }
 
     @Test
+    void testBlockedResultHasPositiveRetryAfter() {
+        var config = new ApplicationConfig.RateLimit();
+        config.setEnabled(true);
+        config.setCapacity(Map.of(RateLimitPolicy.GITB_REST_VALIDATE, 1L));
+        var service = new RateLimiterService(config);
+        var key = "127.0.0.1|"+RateLimitPolicy.GITB_REST_VALIDATE.getConfigurationKey();
+        assertTrue(service.tryConsume(key, RateLimitPolicy.GITB_REST_VALIDATE).proceed());
+        // Repeated blocked calls (only the first is logged as a warning) must all report a wait of at least a second.
+        for (int i = 0; i < 3; i++) {
+            var result = service.tryConsume(key, RateLimitPolicy.GITB_REST_VALIDATE);
+            assertFalse(result.proceed());
+            assertNotNull(result.secondsToWaitForRetry());
+            assertTrue(result.secondsToWaitForRetry() >= 1 && result.secondsToWaitForRetry() <= 60);
+        }
+    }
+
+    @Test
+    void testToRetrySeconds() {
+        assertEquals(1L, RateLimiterService.toRetrySeconds(0L));
+        assertEquals(1L, RateLimiterService.toRetrySeconds(1L));
+        assertEquals(1L, RateLimiterService.toRetrySeconds(999_999_999L));
+        assertEquals(1L, RateLimiterService.toRetrySeconds(1_000_000_000L));
+        assertEquals(2L, RateLimiterService.toRetrySeconds(1_000_000_001L));
+        assertEquals(60L, RateLimiterService.toRetrySeconds(59_500_000_000L));
+    }
+
+    @Test
     void testInvalidConfigurationReplacement() {
         var config = new ApplicationConfig.RateLimit();
         config.setEnabled(true);

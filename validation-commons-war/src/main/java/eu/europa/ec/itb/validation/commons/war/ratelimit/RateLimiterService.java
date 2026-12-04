@@ -26,9 +26,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * Component used to enforce validation rate limits based on a rolling bucket system (requests per minute).
@@ -37,7 +40,10 @@ public class RateLimiterService {
 
     private static final Logger LOG = LoggerFactory.getLogger(RateLimiterService.class);
     private static final RateLimitCheckResult SUCCESS_RESULT = new RateLimitCheckResult(true, null);
-    private final Cache<String, Bucket> buckets;
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+    private static final long MAX_TRACKED_KEYS = 100_000L;
+    private static final Duration BUCKET_EXPIRY = Duration.ofMinutes(5);
+    private final Cache<String, TrackedBucket> buckets;
     private final EnumMap<RateLimitPolicy, Bandwidth> policyBandwidths;
     private final boolean enabled;
     private final boolean warnOnly;
@@ -49,7 +55,7 @@ public class RateLimiterService {
      */
     public RateLimiterService(ApplicationConfig.RateLimit config) {
         boolean setAsEnabled = false;
-        Cache<String, Bucket> bucketsToSet = null;
+        Cache<String, TrackedBucket> bucketsToSet = null;
         EnumMap<RateLimitPolicy, Bandwidth> policyBandwidthsToSet;
         if (config.isEnabled()) {
             setAsEnabled = true;
@@ -82,19 +88,23 @@ public class RateLimiterService {
                         .build();
                 policyBandwidthsToSet.put(policy, bandwidth);
             });
-            // Maintain the latest 10000 distinct addresses.
+            /*
+             * Buckets refill fully within a minute, so an idle bucket is equivalent to a new one shortly after its last
+             * use. A short expiry therefore does not change behaviour but keeps the cache small, allowing a larger maximum
+             * size (entries are per address and policy).
+             */
             bucketsToSet = Caffeine.newBuilder()
-                    .maximumSize(10_000)
-                    .expireAfterAccess(Duration.ofDays(1))
+                    .maximumSize(MAX_TRACKED_KEYS)
+                    .expireAfterAccess(BUCKET_EXPIRY)
                     .build();
             // Print summary status in log.
-            LOG.info("Rate limiting enabled ({}) per client IP address{}. Limits per minute: {}({}) {}({}) {}({}) {}({}).",
+            String limitSummary = Arrays.stream(RateLimitPolicy.values())
+                    .map(policy -> "%s(%s)".formatted(policy.getConfigurationKey(), policyBandwidthsToSet.get(policy).getCapacity()))
+                    .collect(Collectors.joining(" "));
+            LOG.info("Rate limiting enabled ({}) per client IP address{}. Limits per minute: {}.",
                     config.isWarnOnly()?"warnings only":"blocking",
-                    (config.getIpHeader() == null)?"":" (provided through HTTP header '%s')".formatted(config.getIpHeader()),
-                    RateLimitPolicy.UI_VALIDATE.getConfigurationKey(), policyBandwidthsToSet.get(RateLimitPolicy.UI_VALIDATE).getCapacity(),
-                    RateLimitPolicy.REST_VALIDATE.getConfigurationKey(), policyBandwidthsToSet.get(RateLimitPolicy.REST_VALIDATE).getCapacity(),
-                    RateLimitPolicy.REST_VALIDATE_MULTIPLE.getConfigurationKey(), policyBandwidthsToSet.get(RateLimitPolicy.REST_VALIDATE_MULTIPLE).getCapacity(),
-                    RateLimitPolicy.SOAP_VALIDATE.getConfigurationKey(), policyBandwidthsToSet.get(RateLimitPolicy.SOAP_VALIDATE).getCapacity()
+                    (config.getIpHeader() == null || config.getIpHeader().isBlank())?"":" (provided through HTTP header '%s')".formatted(config.getIpHeader()),
+                    limitSummary
             );
         } else {
             policyBandwidthsToSet = null;
@@ -114,20 +124,49 @@ public class RateLimiterService {
      */
     public RateLimitCheckResult tryConsume(String key, RateLimitPolicy policy) {
         if (enabled) {
-            Bucket bucket = buckets.get(key, k -> newBucket(policy));
-            ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+            TrackedBucket trackedBucket = buckets.get(key, k -> newBucket(policy));
+            ConsumptionProbe probe = trackedBucket.bucket().tryConsumeAndReturnRemaining(1);
             if (probe.isConsumed()) {
+                trackedBucket.limitExceeded().set(false);
                 LOG.debug("OK to proceed for [{}].", key);
             } else {
+                // Log a warning only for the first exceeding request of a window to avoid flooding the log under abuse.
+                boolean firstViolation = trackedBucket.limitExceeded().compareAndSet(false, true);
                 if (warnOnly) {
-                    LOG.warn("Request flagged after exceeding rate limit [{}].", key);
+                    logViolation(firstViolation, "Request flagged after exceeding rate limit [{}].", key);
                 } else {
-                    LOG.warn("Request blocked after exceeding rate limit [{}].", key);
-                    return new RateLimitCheckResult(false, probe.getNanosToWaitForRefill() / 1_000_000_000);
+                    logViolation(firstViolation, "Request blocked after exceeding rate limit [{}].", key);
+                    return new RateLimitCheckResult(false, toRetrySeconds(probe.getNanosToWaitForRefill()));
                 }
             }
         }
         return SUCCESS_RESULT;
+    }
+
+    /**
+     * Log a rate limit violation (as a warning if this is the first violation of the current window).
+     *
+     * @param firstViolation Whether this is the first violation of the current window.
+     * @param message The message to log.
+     * @param key The rate limit key.
+     */
+    private void logViolation(boolean firstViolation, String message, String key) {
+        if (firstViolation) {
+            LOG.warn(message + " Further violations within the current window are logged at DEBUG level.", key);
+        } else {
+            LOG.debug(message, key);
+        }
+    }
+
+    /**
+     * Convert the time to wait to a number of seconds, rounding up and returning at least one second.
+     *
+     * @param nanosToWait The nanoseconds to wait.
+     * @return The seconds to wait.
+     */
+    static long toRetrySeconds(long nanosToWait) {
+        long seconds = (nanosToWait / NANOS_PER_SECOND) + ((nanosToWait % NANOS_PER_SECOND) > 0 ? 1 : 0);
+        return Math.max(1L, seconds);
     }
 
     /**
@@ -136,10 +175,18 @@ public class RateLimiterService {
      * @param policy The policy to create the bucket for.
      * @return The created bucket.
      */
-    private Bucket newBucket(RateLimitPolicy policy) {
-        return Bucket.builder()
+    private TrackedBucket newBucket(RateLimitPolicy policy) {
+        return new TrackedBucket(Bucket.builder()
                 .addLimit(Objects.requireNonNull(policyBandwidths.get(policy), "Policy bandwidth missing for [%s]".formatted(policy.getConfigurationKey())))
-                .build();
+                .build(), new AtomicBoolean(false));
     }
+
+    /**
+     * A bucket alongside a flag recording whether its limit is currently exceeded (used to limit logging).
+     *
+     * @param bucket The bucket.
+     * @param limitExceeded Whether the limit is currently exceeded.
+     */
+    private record TrackedBucket(Bucket bucket, AtomicBoolean limitExceeded) {}
 
 }

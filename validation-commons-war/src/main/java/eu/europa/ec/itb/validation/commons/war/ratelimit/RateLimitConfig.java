@@ -65,9 +65,12 @@ public class RateLimitConfig {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(@NonNull InterceptorRegistry registry) {
+                /*
+                 * Apply to all paths. Which handlers are actually rate limited is determined by the presence of the
+                 * RateLimited annotation, so that new rate limited endpoints are never skipped due to path mismatches.
+                 */
                 registry.addInterceptor(new RateLimitInterceptor(rateLimiter, keyGenerator))
-                        .addPathPatterns("/**/upload", "/**/uploadm") // UI
-                        .addPathPatterns("/**/api/**"); // REST API
+                        .addPathPatterns("/**");
             }
         };
     }

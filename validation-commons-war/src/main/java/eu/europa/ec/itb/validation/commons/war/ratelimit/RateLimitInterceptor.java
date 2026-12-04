@@ -55,9 +55,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) throws Exception {
         // Only apply to controller methods
         if (handler instanceof HandlerMethod handlerMethod && request.getAttribute(RATE_LIMIT_FLAG) == null) {
-            request.setAttribute(RATE_LIMIT_FLAG, Boolean.TRUE);
             RateLimited rateLimit = handlerMethod.getMethodAnnotation(RateLimited.class);
             if (rateLimit != null) {
+                // Flag only once a check is made (otherwise a forward from a non-limited handler would skip the check).
+                request.setAttribute(RATE_LIMIT_FLAG, Boolean.TRUE);
                 String key = keyGenerator.generate(request, rateLimit.policy());
                 RateLimitCheckResult result = rateLimiter.tryConsume(key, rateLimit.policy());
                 if (result.proceed()) {

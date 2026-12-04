@@ -73,17 +73,47 @@ class RateLimitInterceptorTest {
     void testSingleCallPerRequest() throws Exception {
         var attributes = new HashMap<String, Object>();
         var rateLimiter = mock(RateLimiterService.class);
+        when(rateLimiter.tryConsume(anyString(), any(RateLimitPolicy.class))).then((Answer<RateLimitCheckResult>) invocation -> new RateLimitCheckResult(true, null));
         var keyGenerator = mock(RateLimitKeyGenerator.class);
+        when(keyGenerator.generate(any(), any())).thenReturn("key");
         var request = mock(HttpServletRequest.class);
         when(request.getAttribute(anyString())).thenAnswer((Answer<Boolean>) invocation -> (Boolean) attributes.get((String) invocation.getArgument(0)));
         doAnswer((Answer<?>)invocation -> attributes.put(invocation.getArgument(0), invocation.getArgument(1))).when(request).setAttribute(anyString(), any());
         var response = mock(HttpServletResponse.class);
+        var handler = mock(HandlerMethod.class);
+        var annotation = mock(RateLimited.class);
+        when(annotation.policy()).thenReturn(RateLimitPolicy.UI_VALIDATE);
+        when(handler.getMethodAnnotation(RateLimited.class)).thenReturn(annotation);
         var interceptor = new RateLimitInterceptor(rateLimiter, keyGenerator);
-        var result1 = interceptor.preHandle(request, response, mock(HandlerMethod.class));
+        var result1 = interceptor.preHandle(request, response, handler);
         assertTrue(result1);
-        var result2 = interceptor.preHandle(request, response, mock(HandlerMethod.class));
+        var result2 = interceptor.preHandle(request, response, handler);
         assertTrue(result2);
         verify(request, times(1)).setAttribute("RATE_LIMIT_HANDLED", Boolean.TRUE);
+        verify(rateLimiter, times(1)).tryConsume(anyString(), any(RateLimitPolicy.class));
+    }
+
+    @Test
+    void testForwardFromNonLimitedHandlerIsChecked() throws Exception {
+        var attributes = new HashMap<String, Object>();
+        var rateLimiter = mock(RateLimiterService.class);
+        when(rateLimiter.tryConsume(anyString(), any(RateLimitPolicy.class))).then((Answer<RateLimitCheckResult>) invocation -> new RateLimitCheckResult(true, null));
+        var keyGenerator = mock(RateLimitKeyGenerator.class);
+        when(keyGenerator.generate(any(), any())).thenReturn("key");
+        var request = mock(HttpServletRequest.class);
+        when(request.getAttribute(anyString())).thenAnswer((Answer<Boolean>) invocation -> (Boolean) attributes.get((String) invocation.getArgument(0)));
+        doAnswer((Answer<?>)invocation -> attributes.put(invocation.getArgument(0), invocation.getArgument(1))).when(request).setAttribute(anyString(), any());
+        var response = mock(HttpServletResponse.class);
+        var limitedHandler = mock(HandlerMethod.class);
+        var annotation = mock(RateLimited.class);
+        when(annotation.policy()).thenReturn(RateLimitPolicy.UI_VALIDATE);
+        when(limitedHandler.getMethodAnnotation(RateLimited.class)).thenReturn(annotation);
+        var interceptor = new RateLimitInterceptor(rateLimiter, keyGenerator);
+        // First a non-limited handler (e.g. one that forwards), then a limited one within the same request.
+        assertTrue(interceptor.preHandle(request, response, mock(HandlerMethod.class)));
+        verify(request, never()).setAttribute(anyString(), any());
+        assertTrue(interceptor.preHandle(request, response, limitedHandler));
+        verify(rateLimiter, times(1)).tryConsume(anyString(), any(RateLimitPolicy.class));
     }
 
 }
