@@ -69,8 +69,8 @@
         <version.neethi>3.2.4</version.neethi>
         <version.xmlSchemaCore>2.3.3</version.xmlSchemaCore>
         <version.saxon>12.10</version.saxon>
-        <version.tika>3.3.2</version.tika> <!-- When upgrading ensure junrar is up to date (transitive dependency of tika-parser-pkg-module). -->
-        <version.junrar>7.6.1</version.junrar>
+        <version.tika>4.3.0</version.tika>
+        <version.junrar>8.1.2</version.junrar> <!-- Matches the version used by tika-parser-pkg-module (not currently a dependency). -->
         <version.helgerSchematron>10.2.0</version.helgerSchematron>
         <version.jaxWs>4.0.3</version.jaxWs>
         <version.jws>3.0.0</version.jws>
@@ -640,7 +640,7 @@
             </dependency>
             <dependency>
                 <groupId>org.apache.tika</groupId>
-                <artifactId>tika-parsers-standard-package</artifactId>
+                <artifactId>tika-encoding-detector-icu4j</artifactId>
                 <version>${version.tika}</version>
             </dependency>
             <dependency>
