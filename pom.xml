@@ -47,7 +47,7 @@
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <ossIndexUsername>ossIndexUsername</ossIndexUsername>
         <ossIndexPassword>ossIndexPassword</ossIndexPassword>
-        <version.springBoot>4.1.3</version.springBoot> <!-- When upgrading adapt Tomcat version (below) as needed. -->
+        <version.springBoot>4.2.1</version.springBoot> <!-- When upgrading adapt Tomcat version (below) as needed. -->
         <version.tomcat>11.0.30</version.tomcat>
         <version.thymeleaf>3.1.7.RELEASE</version.thymeleaf>
         <version.jakartaAnnotationApi>2.1.1</version.jakartaAnnotationApi>
@@ -65,24 +65,24 @@
         <version.jaxb-impl>4.0.9</version.jaxb-impl>
         <version.geoip2>5.2.0</version.geoip2>
         <version.aspectjWeaver>1.9.25.1</version.aspectjWeaver>
-        <version.cxf>4.2.4</version.cxf> <!-- When upgrading ensure that the neethi and xmlschema-core versions are up to date. -->
+        <version.cxf>4.2.5</version.cxf> <!-- When upgrading ensure that the neethi and xmlschema-core versions are up to date. -->
         <version.neethi>3.2.4</version.neethi>
         <version.xmlSchemaCore>2.3.3</version.xmlSchemaCore>
         <version.saxon>12.10</version.saxon>
-        <version.tika>3.3.2</version.tika> <!-- When upgrading ensure junrar is up to date (transitive dependency of tika-parser-pkg-module). -->
-        <version.junrar>7.6.1</version.junrar>
+        <version.tika>4.3.0</version.tika>
+        <version.junrar>8.1.2</version.junrar> <!-- Matches the version used by tika-parser-pkg-module (not currently a dependency). -->
         <version.helgerSchematron>10.2.0</version.helgerSchematron>
         <version.jaxWs>4.0.3</version.jaxWs>
         <version.jws>3.0.0</version.jws>
         <version.commonsBeanutils>1.11.0</version.commonsBeanutils>
-        <version.json-schema-validator>3.0.8</version.json-schema-validator>
+        <version.json-schema-validator>3.0.9</version.json-schema-validator>
         <version.jakartaJson>2.0.0</version.jakartaJson>
         <version.jayway>3.0.0</version.jayway>
         <version.gson>2.14.0</version.gson>
         <version.frictionlessTableSchema>1.0.1</version.frictionlessTableSchema>
         <version.commonsCompress>1.28.0</version.commonsCompress>
         <version.commonsValidator>1.10.1</version.commonsValidator>
-        <version.springdoc>3.1.1</version.springdoc>
+        <version.springdoc>3.3.0</version.springdoc>
         <version.topbraid>1.5.0</version.topbraid>
         <version.freemarker>2.3.35</version.freemarker>
         <version.pdfbox>3.0.8</version.pdfbox>
@@ -93,7 +93,7 @@
         <version.batik>1.20</version.batik>
         <version.bucket4j>8.23.0</version.bucket4j>
         <version.caffeine>3.3.0</version.caffeine>
-        <version.mockito>5.23.0</version.mockito>
+        <version.mockito>5.24.0</version.mockito>
         <version.asm>9.11.1</version.asm>
         <version.jackson>3.3.1</version.jackson>
         <version.jackson2>2.23.1</version.jackson2>
@@ -640,7 +640,7 @@
             </dependency>
             <dependency>
                 <groupId>org.apache.tika</groupId>
-                <artifactId>tika-parsers-standard-package</artifactId>
+                <artifactId>tika-encoding-detector-icu4j</artifactId>
                 <version>${version.tika}</version>
             </dependency>
             <dependency>
