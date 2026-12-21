@@ -9,9 +9,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.web.header.ContentSecurityPolicyNonce;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -56,6 +56,20 @@ class BaseUploadControllerTest {
         mapper.setAccessible(true);
         mapper.set(controller, badObjectMapper);
         assertThrows(IllegalStateException.class, () -> controller.writeResultToString(new UploadResult<>()));
+    }
+
+    @Test
+    void testGetCspNonce() {
+        var request = mock(HttpServletRequest.class);
+        when(request.getAttribute(ContentSecurityPolicyNonce.class.getName())).thenReturn((ContentSecurityPolicyNonce) () -> "NONCE");
+        assertEquals("NONCE", controller.getCspNonce(request));
+    }
+
+    @Test
+    void testGetCspNonceMissing() {
+        var request = mock(HttpServletRequest.class);
+        when(request.getAttribute(anyString())).thenReturn(null);
+        assertNull(controller.getCspNonce(request));
     }
 
     @Test

@@ -17,7 +17,6 @@ package eu.europa.ec.itb.validation.commons.war.config;
 
 import eu.europa.ec.itb.validation.commons.config.WebDomainConfig;
 import eu.europa.ec.itb.validation.commons.config.WebDomainConfigCache;
-import eu.europa.ec.itb.validation.commons.web.CSPNonceFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,7 +26,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.XXssProtectionHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -35,8 +33,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
-
-import static eu.europa.ec.itb.validation.commons.web.CSPNonceFilter.CSP_NONCE_HEADER_PLACEHOLDER;
 
 /**
  * Validator web application security configuration.
@@ -70,8 +66,8 @@ public class SecurityConfig <Y extends WebDomainConfig, X extends WebDomainConfi
                 .headers(headers -> headers.xssProtection(xss -> xss.headerValue(XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK)))
                 // CSP configuration.
                 .headers(headers -> headers.contentSecurityPolicy(csp -> csp
-                        .policyDirectives("script-src 'self' 'nonce-"+CSP_NONCE_HEADER_PLACEHOLDER+"'")))
-                .addFilterBefore(new CSPNonceFilter(), HeaderWriterFilter.class)
+                        // The {nonce} placeholder is replaced by Spring Security with a per-request nonce, also exposed as a request attribute.
+                        .policyDirectives("script-src 'self' 'nonce-{nonce}'")))
                 // Disable authentication.
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         if (hasEmbeddableValidator()) {
