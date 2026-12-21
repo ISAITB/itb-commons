@@ -35,7 +35,11 @@ import java.util.Base64;
 public class CSPNonceFilter extends GenericFilterBean {
 
     public static final String CSP_NONCE_ATTRIBUTE = "cspNonce";
-    public static final String CSP_NONCE_HEADER_PLACEHOLDER = "{nonce}";
+    /**
+     * The placeholder to use in the CSP policy for the nonce. This must not be "{nonce}" as, since Spring Security 7.2,
+     * this token is replaced by Spring's own nonce (different to the one provided to templates by this filter).
+     */
+    public static final String CSP_NONCE_HEADER_PLACEHOLDER = "{itbNonce}";
     private static final int NONCE_SIZE = 32;
     private final SecureRandom secureRandom = new SecureRandom();
 
